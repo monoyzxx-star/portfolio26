@@ -82,7 +82,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 </style>
 <section class="hero" id="home">
   <div>
-    <p class="eyebrow">2026 Design Portfolio</p>
+    <p class="eyebrow">2026 PORTFOLIO</p>
     <h1 class="name">YEONJOO<span class="ring" aria-hidden="true"></span></h1>
   </div>
   <div class="side">
@@ -169,7 +169,7 @@ a.btn:hover{background:#fff;color:var(--ink)}
   <section class="d-shots" id="d-shots"></section>
   <section id="d-videos"></section>
   <a class="d-next" id="d-next" href="#"><small>Next Project</small><span></span></a>
-  <footer class="d-foot"><span>Design Portfolio</span><span>2026</span><span>Yeonjoo Kim</span></footer>
+  <footer class="d-foot"><span>PORTFOLIO</span><span>2026</span><span>Yeonjoo Kim</span></footer>
 </div>
 
 <!-- ABOUT -->
@@ -238,7 +238,7 @@ a.btn:hover{background:#fff;color:var(--ink)}
 <section class="contact" id="contact">
   <h2>Contact</h2>
   <a class="mail" href="mailto:monoyzxx@gmail.com"><span>monoyzxx@gmail.com</span></a>
-  <footer class="foot"><span>Design Portfolio</span><span>2026</span><span>Kim Yeonjoo</span></footer>
+  <footer class="foot"><span>PORTFOLIO</span><span>2026</span><span>Kim Yeonjoo</span></footer>
 </section>
 
 <style>
@@ -545,5 +545,17 @@ render(); route();
   window.addEventListener("hashchange",close);
 })();
 </script>
+<style>
+.c-row h4{text-transform:uppercase}
+@media (max-width:640px){
+.a-info{flex-direction:column;gap:6px}
+.a-info li+li::before{margin:0}
+.a-info li::before,.a-info li+li::before{content:"BIR.";display:inline-block;width:48px;color:#111;font-size:11px;font-weight:600;letter-spacing:.08em}
+.a-info li:nth-child(2)::before{content:"TEL."}
+.a-info li:nth-child(3)::before{content:"MAIL."}
+.c-row.tools li{flex-direction:row;justify-content:flex-start;align-items:center;gap:12px}
+.c-row.tools li>span:first-child{min-width:150px}
+}
+</style>
 </body>
 </html>
