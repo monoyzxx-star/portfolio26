@@ -253,7 +253,7 @@ function showVideos(p){
     document.getElementById("d-videos").innerHTML=(p.videos||[]).map(v=>`<a class="yt yt-file${v.tall?" tall":""}" href="https://youtu.be/${v.id}" target="_blank" rel="noopener">웹에 올리면 여기에서 자동재생돼요<br>지금은 눌러서 유튜브에서 보기 ↗</a>`).join("");
     return;
   }
-  document.getElementById("d-videos").innerHTML=(p.videos||[]).map(v=>`<div class="yt${v.tall?" tall":""}"><iframe title="레시피 영상" allow="autoplay; encrypted-media" referrerpolicy="strict-origin-when-cross-origin" src="https://www.youtube.com/embed/${v.id}?autoplay=1&mute=1&controls=0&loop=1&playlist=${v.id}&playsinline=1&rel=0&disablekb=1&fs=0&iv_load_policy=3&enablejsapi=1"></iframe><button type="button" aria-label="재생 또는 멈춤" data-on="1"></button></div>`).join("");
+  document.getElementById("d-videos").innerHTML=(p.videos||[]).map(v=>`<div class="yt${v.tall?" tall":""}"><iframe title="레시피 영상" allow="autoplay; encrypted-media" referrerpolicy="strict-origin-when-cross-origin" src="https://www.youtube.com/embed/${v.id}?autoplay=1&mute=1&controls=0&loop=1&playlist=${v.id}&playsinline=1&rel=0&disablekb=1&fs=0&iv_load_policy=3&enablejsapi=1&hl=ko&cc_lang_pref=ko&cc_load_policy=0"></iframe><button type="button" aria-label="재생 또는 멈춤" data-on="1"></button></div>`).join("");
   document.querySelectorAll("#d-videos .yt").forEach(el=>{
     const f=el.querySelector("iframe"), b=el.querySelector("button");
     const send=m=>f.contentWindow.postMessage(JSON.stringify(m),"https://www.youtube.com");
@@ -269,6 +269,10 @@ window.addEventListener("message",e=>{
   if(e.origin!=="https://www.youtube.com") return;
   let d; try{d=JSON.parse(e.data)}catch(x){return}
   const st=d&&d.info&&d.info.playerState;
+  /* 자막(자동번역 포함) 끄기 */
+  if(st===1){
+    for(const m of ["captions","cc"]) e.source.postMessage(JSON.stringify({event:"command",func:"unloadModule",args:[m]}),"https://www.youtube.com");
+  }
   if(st===undefined) return;
   document.querySelectorAll("#d-videos .yt").forEach(el=>{
     if(el.querySelector("iframe").contentWindow===e.source) el.querySelector("button").dataset.on=(st===1||st===3)?"1":"0";
