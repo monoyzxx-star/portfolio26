@@ -265,6 +265,7 @@ a.btn:hover{background:#fff;color:var(--ink)}
 <script>
 /* 유튜브 재생목록: 음소거 자동재생, 이전·다음, 가로·세로 전환 */
 const YT_ORIGIN="https://www.youtube.com";
+const ytPos=[0,0]; /* 가로·세로에서 각각 마지막으로 본 순번 */
 let yt=null; /* {lists, mode, index, total, resume, playing} */
 function ytSend(func,args=[]){
   const f=document.querySelector("#d-videos iframe");
@@ -282,7 +283,7 @@ function ytSound(on){
 function ytLoad(mode){
   ytSound(false);
   const v=yt.lists[mode];
-  yt.mode=mode; yt.index=0; yt.resume=0; yt.total=0; yt.playing=true;
+  yt.mode=mode; yt.index=yt.resume=ytPos[mode]; yt.target=null; yt.total=0; yt.playing=true;
   document.querySelectorAll("#d-videos .yt-tabs button").forEach((b,k)=>b.setAttribute("aria-pressed",k===mode));
   const box=document.querySelector("#d-videos .yt-stage");
   if(location.protocol==="file:"){
@@ -308,6 +309,7 @@ function ytLoad(mode){
   ytCount();
 }
 function ytStep(d){
+  yt.target=null;
   if(yt.total) ytSend("playVideoAt",[(yt.index+d+yt.total)%yt.total]);
 }
 function showVideos(p){
@@ -333,10 +335,13 @@ window.addEventListener("message",e=>{
   const info=d&&d.info; if(!info) return;
   if(info.playlist&&info.playlist.length){
     yt.total=info.playlist.length;
-    /* 가로·세로는 편수가 달라 첫 영상부터 재생 */
-    if(yt.resume!==null){const k=Math.min(yt.resume,yt.total-1); yt.resume=null; if(k>0) ytSend("playVideoAt",[k]); yt.index=k; ytCount(); return}
+    /* 가로·세로를 오가도 각자 보던 영상부터 재생 */
+    if(yt.resume!==null){const k=Math.min(yt.resume,yt.total-1); yt.resume=null; if(k>0){ytSend("playVideoAt",[k]); yt.target=k} yt.index=k; ytCount(); return}
   }
-  if(typeof info.playlistIndex==="number"&&info.playlistIndex>=0&&yt.resume===null) yt.index=info.playlistIndex;
+  if(typeof info.playlistIndex==="number"&&info.playlistIndex>=0&&yt.resume===null){
+    if(yt.target===info.playlistIndex) yt.target=null;
+    if(yt.target===null) yt.index=ytPos[yt.mode]=info.playlistIndex;
+  }
   const st=info.playerState;
   if(st!==undefined) yt.playing=(st===1||st===3);
   /* 자막(자동번역 포함) 끄기 */
@@ -374,7 +379,7 @@ const PROJECTS = [
    desc:"ROii의 첨단적인 외형에 중앙탑 사적공원, 사과, 충주씨를 더해 충주의 역사와 지역 정체성을 친근하게 담았습니다.", img:"images/8.jpg", gallery:["images/8-1.jpg","images/8-2.jpg","images/8-3.jpg"]},
   /* CONTENTS */
   {slug:"recipe-video", title:"음료 레시피 영상 콘텐츠", playlists:[{label:"가로형",list:"PLSiTMHeiWQ8g"},{label:"세로형",list:"PLJFd3eSaOQJE",tall:true}], cat:"Contents", period:"2024. 05 - 2024. 10", tool:"Adobe After Effects, Adobe Illustrator", contribution:"100%", role:"카피라이팅, 영상 디자인, 썸네일 디자인",
-   desc:"음료 베이스 제품을 활용한 레시피 영상과 썸네일을 제작했습니다. 영상은 롱폼 31편과 숏폼 22편, 두 가지 규격으로 구성했습니다.", img:"images/9.jpg", gallery:["images/9-1.jpg","images/9-2.jpg"]},
+   desc:"음료 베이스 제품을 활용한 레시피 영상과 썸네일을 제작했습니다. 영상은 롱폼 30편과 숏폼 22편, 두 가지 규격으로 구성했습니다.", img:"images/9.jpg", gallery:["images/9-1.jpg","images/9-2.jpg"]},
   /* AI */
   {slug:"dubai-police", title:"두바이 경찰청 ROii 콘셉트 이미지", heading:"두바이 경찰청\nROii 콘셉트 이미지", cat:"AI", period:"2026. 07", tool:"Claude, GPT, Nano Banana, Adobe Photoshop", contribution:"100%", role:"AI를 활용한 가상 시나리오 제작, 후반 보정 작업",
    desc:"두바이 경찰청과의 미팅을 위해 자율주행 모빌리티를 활용한 AI 콘셉트 이미지를 제작했습니다. 모빌리티 내부를 4가지 미래형 경찰 업무 공간으로 구체화해 실제 업무 환경에서 활용하는 모습을 직관적으로 전달했습니다.", img:"images/10.jpg", gallery:["images/10-1.jpg","images/10-2.jpg","images/10-3.jpg","images/10-4.jpg"]},
