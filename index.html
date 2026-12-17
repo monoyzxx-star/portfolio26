@@ -251,41 +251,73 @@ a.btn:hover{background:#fff;color:var(--ink)}
 .yt.tall{aspect-ratio:9/16;width:min(100%,420px,calc((100vh - 100px) * 9 / 16));justify-self:center}
 .yt iframe{position:absolute;left:0;top:-80px;width:100%;height:calc(100% + 160px);border:0;pointer-events:none}
 .yt button{position:absolute;inset:0;width:100%;height:100%;border:0;background:transparent;cursor:pointer}
+.yt-bar{display:flex;justify-content:center;align-items:center;gap:12px;padding:10px 0}
+.yt-bar button{min-height:40px;padding:0 18px;border:1px solid currentColor;border-radius:22px;background:transparent;color:inherit;font:inherit;font-size:13px;cursor:pointer}
+.yt-tabs button[aria-pressed=true]{background:#111;border-color:#111;color:#fff}
+.yt-count{min-width:64px;text-align:center;font-size:13px}
+.yt-stage{display:grid}
 </style>
 <script>
-/* 유튜브: 음소거 자동재생, 클릭하면 재생/멈춤 */
-function showVideos(p){
-  /* 내 컴퓨터에서 파일을 바로 열면 유튜브가 재생을 거부(오류 153)하므로 링크로 대신합니다 */
+/* 유튜브 재생목록: 음소거 자동재생, 이전·다음, 가로·세로 전환 */
+const YT_ORIGIN="https://www.youtube.com";
+let yt=null; /* {lists, mode, index, total, resume, playing} */
+function ytSend(func,args=[]){
+  const f=document.querySelector("#d-videos iframe");
+  if(f) f.contentWindow.postMessage(JSON.stringify({event:"command",func,args}),YT_ORIGIN);
+}
+function ytCount(){
+  const c=document.querySelector("#d-videos .yt-count");
+  if(c) c.textContent=yt.total?`${yt.index+1} / ${yt.total}`:"";
+}
+function ytLoad(mode){
+  const v=yt.lists[mode];
+  yt.mode=mode; yt.index=0; yt.resume=0; yt.total=0; yt.playing=true;
+  document.querySelectorAll("#d-videos .yt-tabs button").forEach((b,k)=>b.setAttribute("aria-pressed",k===mode));
+  const box=document.querySelector("#d-videos .yt-stage");
   if(location.protocol==="file:"){
-    document.getElementById("d-videos").innerHTML=(p.videos||[]).map(v=>`<a class="yt yt-file${v.tall?" tall":""}" href="https://youtu.be/${v.id}" target="_blank" rel="noopener">웹에 올리면 여기에서 자동재생돼요<br>지금은 눌러서 유튜브에서 보기 ↗</a>`).join("");
+    box.innerHTML=`<a class="yt yt-file${v.tall?" tall":""}" href="${YT_ORIGIN}/playlist?list=${v.list}" target="_blank" rel="noopener">웹에 올리면 여기에서 재생돼요<br>지금은 눌러서 유튜브에서 보기 ↗</a>`;
     return;
   }
-  document.getElementById("d-videos").innerHTML=(p.videos||[]).map(v=>`<div class="yt${v.tall?" tall":""}"><iframe title="레시피 영상" allow="autoplay; encrypted-media" referrerpolicy="strict-origin-when-cross-origin" src="https://www.youtube.com/embed/${v.id}?autoplay=1&mute=1&controls=0&loop=1&playlist=${v.id}&playsinline=1&rel=0&disablekb=1&fs=0&iv_load_policy=3&enablejsapi=1&hl=ko&cc_lang_pref=ko&cc_load_policy=0"></iframe><button type="button" aria-label="재생 또는 멈춤" data-on="1"></button></div>`).join("");
-  document.querySelectorAll("#d-videos .yt").forEach(el=>{
-    const f=el.querySelector("iframe"), b=el.querySelector("button");
-    const send=m=>f.contentWindow.postMessage(JSON.stringify(m),"https://www.youtube.com");
-    f.addEventListener("load",()=>send({event:"listening"}));
-    b.addEventListener("click",()=>{
-      const on=b.dataset.on==="1";
-      send({event:"command",func:on?"pauseVideo":"playVideo",args:[]});
-      b.dataset.on=on?"0":"1";
-    });
+  box.innerHTML=`<div class="yt${v.tall?" tall":""}"><iframe title="레시피 영상" allow="autoplay; encrypted-media" referrerpolicy="strict-origin-when-cross-origin" src="${YT_ORIGIN}/embed/videoseries?list=${v.list}&autoplay=1&mute=1&controls=0&loop=1&playsinline=1&rel=0&disablekb=1&fs=0&iv_load_policy=3&enablejsapi=1&hl=ko&cc_lang_pref=ko&cc_load_policy=0"></iframe><button type="button" aria-label="재생 또는 멈춤"></button></div>`;
+  const f=box.querySelector("iframe");
+  f.addEventListener("load",()=>f.contentWindow.postMessage(JSON.stringify({event:"listening"}),YT_ORIGIN));
+  box.querySelector("button").addEventListener("click",()=>{
+    ytSend(yt.playing?"pauseVideo":"playVideo"); yt.playing=!yt.playing;
   });
+  ytCount();
+}
+function ytStep(d){
+  if(yt.total) ytSend("playVideoAt",[(yt.index+d+yt.total)%yt.total]);
+}
+function showVideos(p){
+  const root=document.getElementById("d-videos");
+  if(!p.playlists){root.innerHTML="";yt=null;return}
+  yt={lists:p.playlists,mode:0,index:0,total:0};
+  root.innerHTML=`<div class="yt-bar yt-tabs">${p.playlists.map(v=>`<button type="button">${v.label}</button>`).join("")}</div>
+    <div class="yt-stage"></div>
+    <div class="yt-bar"${location.protocol==="file:"?" hidden":""}><button type="button" data-step="-1">← 이전</button><span class="yt-count" aria-live="polite"></span><button type="button" data-step="1">다음 →</button></div>`;
+  root.querySelectorAll(".yt-tabs button").forEach((b,k)=>b.addEventListener("click",()=>{if(k!==yt.mode) ytLoad(k)}));
+  root.querySelectorAll("[data-step]").forEach(b=>b.addEventListener("click",()=>ytStep(+b.dataset.step)));
+  ytLoad(0);
 }
 window.addEventListener("message",e=>{
-  if(e.origin!=="https://www.youtube.com") return;
+  const f=document.querySelector("#d-videos iframe");
+  if(e.origin!==YT_ORIGIN||!yt||!f||e.source!==f.contentWindow) return;
   let d; try{d=JSON.parse(e.data)}catch(x){return}
-  const st=d&&d.info&&d.info.playerState;
-  /* 자막(자동번역 포함) 끄기 */
-  if(st===1){
-    for(const m of ["captions","cc"]) e.source.postMessage(JSON.stringify({event:"command",func:"unloadModule",args:[m]}),"https://www.youtube.com");
+  const info=d&&d.info; if(!info) return;
+  if(info.playlist&&info.playlist.length){
+    yt.total=info.playlist.length;
+    /* 가로·세로는 편수가 달라 첫 영상부터 재생 */
+    if(yt.resume!==null){const k=Math.min(yt.resume,yt.total-1); yt.resume=null; if(k>0) ytSend("playVideoAt",[k]); yt.index=k; ytCount(); return}
   }
-  if(st===undefined) return;
-  document.querySelectorAll("#d-videos .yt").forEach(el=>{
-    if(el.querySelector("iframe").contentWindow===e.source) el.querySelector("button").dataset.on=(st===1||st===3)?"1":"0";
-  });
+  if(typeof info.playlistIndex==="number"&&info.playlistIndex>=0&&yt.resume===null) yt.index=info.playlistIndex;
+  const st=info.playerState;
+  if(st!==undefined) yt.playing=(st===1||st===3);
+  /* 자막(자동번역 포함) 끄기 */
+  if(st===1) for(const m of ["captions","cc"]) ytSend("unloadModule",[m]);
+  ytCount();
 });
-window.addEventListener("hashchange",()=>{if(location.hash!=="#p-recipe-video") document.getElementById("d-videos").innerHTML=""});
+window.addEventListener("hashchange",()=>{if(location.hash!=="#p-recipe-video"){document.getElementById("d-videos").innerHTML="";yt=null}});
 </script>
 <script>
 /* ───────── 프로젝트 데이터 ─────────
@@ -315,8 +347,8 @@ const PROJECTS = [
   {slug:"chungju", title:"충주시 탄금공원 자율주행 셔틀", cat:"Wrapping", period:"2026. 06 - 2026. 07", tool:"Adobe Illustrator", contribution:"100%", role:"디자인 방향 기획, 차량 랩핑 디자인, 홍보물 디자인",
    desc:"ROii의 첨단적인 외형에 중앙탑 사적공원, 사과, 충주씨를 더해 충주의 역사와 지역 정체성을 친근하게 담았습니다.", img:"images/8.jpg", gallery:["images/8-1.jpg","images/8-2.jpg","images/8-3.jpg"]},
   /* CONTENTS */
-  {slug:"recipe-video", title:"음료 레시피 영상 콘텐츠", videos:[{id:"9xSLUe7jfFs"},{id:"3vb_O0FwMaY",tall:true}], cat:"Contents", period:"2024. 05 - 2024. 10", tool:"Adobe After Effects, Adobe Illustrator", contribution:"100%", role:"카피라이팅, 영상 디자인, 썸네일 디자인",
-   desc:"음료 베이스 제품을 활용한 레시피 영상 30편과 썸네일을 제작했습니다. 각 영상은 롱폼과 숏폼 두 가지 규격으로 구성했습니다.", img:"images/9.jpg", gallery:["images/9-1.jpg","images/9-2.jpg"]},
+  {slug:"recipe-video", title:"음료 레시피 영상 콘텐츠", playlists:[{label:"가로형",list:"PLSiTMHeiWQ8g"},{label:"세로형",list:"PLJFd3eSaOQJE",tall:true}], cat:"Contents", period:"2024. 05 - 2024. 10", tool:"Adobe After Effects, Adobe Illustrator", contribution:"100%", role:"카피라이팅, 영상 디자인, 썸네일 디자인",
+   desc:"음료 베이스 제품을 활용한 레시피 영상과 썸네일을 제작했습니다. 영상은 롱폼 31편과 숏폼 22편, 두 가지 규격으로 구성했습니다.", img:"images/9.jpg", gallery:["images/9-1.jpg","images/9-2.jpg"]},
   /* AI */
   {slug:"dubai-police", title:"두바이 경찰청 ROii 콘셉트 이미지", heading:"두바이 경찰청\nROii 콘셉트 이미지", cat:"AI", period:"2026. 07", tool:"Claude, GPT, Nano Banana, Adobe Photoshop", contribution:"100%", role:"AI를 활용한 가상 시나리오 제작, 후반 보정 작업",
    desc:"두바이 경찰청과의 미팅을 위해 자율주행 모빌리티를 활용한 AI 콘셉트 이미지를 제작했습니다. 모빌리티 내부를 4가지 미래형 경찰 업무 공간으로 구체화해 실제 업무 환경에서 활용하는 모습을 직관적으로 전달했습니다.", img:"images/10.jpg", gallery:["images/10-1.jpg","images/10-2.jpg","images/10-3.jpg","images/10-4.jpg"]},
