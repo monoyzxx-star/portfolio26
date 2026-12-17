@@ -256,6 +256,11 @@ a.btn:hover{background:#fff;color:var(--ink)}
 .yt-tabs button[aria-pressed=true]{background:#111;border-color:#111;color:#fff}
 .yt-count{min-width:64px;text-align:center;font-size:13px}
 .yt-stage{display:grid}
+.yt-bar{flex-wrap:wrap}
+.yt button{touch-action:manipulation}
+.yt:fullscreen,.yt.tall:fullscreen{width:100%;height:100%;aspect-ratio:auto}
+.yt:fullscreen iframe{left:50%;transform:translateX(-50%);width:min(100%,calc(100vh * 16 / 9))}
+.yt.tall:fullscreen iframe{width:min(100%,calc(100vh * 9 / 16))}
 </style>
 <script>
 /* 유튜브 재생목록: 음소거 자동재생, 이전·다음, 가로·세로 전환 */
@@ -269,7 +274,13 @@ function ytCount(){
   const c=document.querySelector("#d-videos .yt-count");
   if(c) c.textContent=yt.total?`${yt.index+1} / ${yt.total}`:"";
 }
+function ytSound(on){
+  yt.sound=on;
+  const b=document.querySelector("#d-videos .yt-sound");
+  if(b) b.textContent=on?"🔊 소리 끄기":"🔇 소리 켜기";
+}
 function ytLoad(mode){
+  ytSound(false);
   const v=yt.lists[mode];
   yt.mode=mode; yt.index=0; yt.resume=0; yt.total=0; yt.playing=true;
   document.querySelectorAll("#d-videos .yt-tabs button").forEach((b,k)=>b.setAttribute("aria-pressed",k===mode));
@@ -281,8 +292,18 @@ function ytLoad(mode){
   box.innerHTML=`<div class="yt${v.tall?" tall":""}"><iframe title="레시피 영상" allow="autoplay; encrypted-media" referrerpolicy="strict-origin-when-cross-origin" src="${YT_ORIGIN}/embed/videoseries?list=${v.list}&autoplay=1&mute=1&controls=0&loop=1&playsinline=1&rel=0&disablekb=1&fs=0&iv_load_policy=3&enablejsapi=1&hl=ko&cc_lang_pref=ko&cc_load_policy=0"></iframe><button type="button" aria-label="재생 또는 멈춤"></button></div>`;
   const f=box.querySelector("iframe");
   f.addEventListener("load",()=>f.contentWindow.postMessage(JSON.stringify({event:"listening"}),YT_ORIGIN));
-  box.querySelector("button").addEventListener("click",()=>{
-    ytSend(yt.playing?"pauseVideo":"playVideo"); yt.playing=!yt.playing;
+  const hit=box.querySelector("button"); let timer=0;
+  /* 한 번 클릭: 재생·멈춤 / 더블클릭: 전체화면 */
+  hit.addEventListener("click",e=>{
+    clearTimeout(timer);
+    if(e.detail>1) return;
+    timer=setTimeout(()=>{ytSend(yt.playing?"pauseVideo":"playVideo"); yt.playing=!yt.playing},250);
+  });
+  hit.addEventListener("dblclick",()=>{
+    clearTimeout(timer);
+    const el=hit.parentElement;
+    if(document.fullscreenElement||document.webkitFullscreenElement) (document.exitFullscreen||document.webkitExitFullscreen).call(document);
+    else (el.requestFullscreen||el.webkitRequestFullscreen)?.call(el);
   });
   ytCount();
 }
@@ -295,8 +316,13 @@ function showVideos(p){
   yt={lists:p.playlists,mode:0,index:0,total:0};
   root.innerHTML=`<div class="yt-bar yt-tabs">${p.playlists.map(v=>`<button type="button">${v.label}</button>`).join("")}</div>
     <div class="yt-stage"></div>
-    <div class="yt-bar"${location.protocol==="file:"?" hidden":""}><button type="button" data-step="-1">← 이전</button><span class="yt-count" aria-live="polite"></span><button type="button" data-step="1">다음 →</button></div>`;
+    <div class="yt-bar"${location.protocol==="file:"?" hidden":""}><button type="button" data-step="-1">← 이전</button><span class="yt-count" aria-live="polite"></span><button type="button" data-step="1">다음 →</button><button type="button" class="yt-sound">🔇 소리 켜기</button></div>`;
   root.querySelectorAll(".yt-tabs button").forEach((b,k)=>b.addEventListener("click",()=>{if(k!==yt.mode) ytLoad(k)}));
+  root.querySelector(".yt-sound").addEventListener("click",()=>{
+    ytSend(yt.sound?"mute":"unMute");
+    if(!yt.sound) ytSend("setVolume",[100]);
+    ytSound(!yt.sound);
+  });
   root.querySelectorAll("[data-step]").forEach(b=>b.addEventListener("click",()=>ytStep(+b.dataset.step)));
   ytLoad(0);
 }
