@@ -218,7 +218,7 @@ a.btn:hover{background:#fff;color:var(--ink)}
         <p class="a-name"><span>김연주</span><small>YEONJOO KIM</small></p>
         <ul class="a-info"><li>1999. 09. 30</li><li>+82 010-3215-7502</li><li><a href="mailto:monoyzxx@gmail.com">monoyzxx@gmail.com</a></li></ul>
         <p class="a-p">빛이 프리즘을 통과해 여러 색으로 퍼져 나가듯 하나의 아이디어에서 다양한 가능성을 발견하는 디자이너 김연주입니다. 익숙한 방식에 머무르지 않고 새로운 시선으로 문제를 바라보며 더 나은 디자인을 고민합니다. 다양한 매체와 변화하는 환경 속에서도 저만의 색을 잃지 않고 다채로운 시각적 스펙트럼을 펼쳐 나가겠습니다.</p>
-        <div class="chips"><span>Web</span><span>Wrapping</span><span>Contents</span><span>AI</span></div>
+        <div class="chips"><span>Web</span><span>Editorial</span><span>Contents</span><span>Exhibition</span><span>Wrapping</span><span>AI</span></div>
       </div>
     </div>
     <section class="career"><div id="resume"></div></section>
@@ -248,14 +248,15 @@ a.btn:hover{background:#fff;color:var(--ink)}
 #d-videos:not(:empty){display:grid;gap:4px;margin-top:4px}
 .yt{position:relative;width:100%;aspect-ratio:16/9;overflow:hidden;background:#000}
 .yt-file{display:grid;place-items:center;padding:20px;color:#fff;text-align:center;line-height:1.8}
-.yt.tall{aspect-ratio:9/16;width:min(100%,420px,calc((100vh - 100px) * 9 / 16));justify-self:center}
+.yt.tall{aspect-ratio:9/16;width:min(100%,420px,calc((100vh - 160px) * 9 / 16));margin:0 auto}
+@supports (height:100svh){.yt.tall{width:min(100%,420px,calc((100svh - 160px) * 9 / 16))}}
 .yt iframe{position:absolute;left:0;top:-200px;width:100%;height:calc(100% + 400px);border:0;pointer-events:none}
 .yt button{position:absolute;inset:0;width:100%;height:100%;border:0;background:transparent;cursor:pointer}
 .yt-bar{display:flex;justify-content:center;align-items:center;gap:12px;padding:10px 0}
 .yt-bar button{min-height:40px;padding:0 18px;border:1px solid currentColor;border-radius:22px;background:transparent;color:inherit;font:inherit;font-size:13px;cursor:pointer}
 .yt-tabs button[aria-pressed=true]{background:#111;border-color:#111;color:#fff}
 .yt-count{min-width:64px;text-align:center;font-size:13px}
-.yt-stage{display:grid}
+.yt-stage{display:block}
 .yt-stage .yt iframe{pointer-events:auto}
 .yt-seek{display:flex;align-items:center;gap:14px;padding:10px 24px 0;font-size:13px;font-variant-numeric:tabular-nums}
 .yt-seek[hidden]{display:none}
@@ -263,13 +264,18 @@ a.btn:hover{background:#fff;color:var(--ink)}
 .yt-seek input{flex:1;min-width:0;height:28px;accent-color:#111;cursor:pointer}
 .yt-bar{flex-wrap:wrap}
 .yt button{touch-action:manipulation}
-.yt-player:fullscreen{display:flex;flex-direction:column;width:100%;height:100%;background:#000;color:#fff}
-.yt-player:fullscreen .yt-stage{flex:1;min-height:0;grid-template-rows:100%}
-.yt-player:fullscreen .yt{width:100%;height:100%;aspect-ratio:auto}
-.yt-player:fullscreen iframe{left:50%;transform:translateX(-50%);width:min(100%,calc((100vh - 52px) * 16 / 9))}
-.yt-player:fullscreen .yt.tall iframe{width:min(100%,calc((100vh - 52px) * 9 / 16))}
-.yt-player:fullscreen .yt-seek{padding:12px 40px}
-.yt-player:fullscreen .yt-seek input{accent-color:#fff}
+.yt-player:fullscreen,.yt-player.yt-fs{display:flex;flex-direction:column;width:100%;height:100%;background:#000;color:#fff}
+.yt-player.yt-fs{position:fixed;inset:0;z-index:30;width:auto;height:auto}
+.yt-player:fullscreen .yt-stage,.yt-player.yt-fs .yt-stage{flex:1;min-height:0;display:flex}
+.yt-player:fullscreen .yt,.yt-player.yt-fs .yt{flex:1;width:auto;height:auto;min-height:0;aspect-ratio:auto;margin:0;container-type:size}
+.yt-player:fullscreen iframe,.yt-player.yt-fs iframe{left:50%;transform:translateX(-50%);width:min(100%,calc((100vh - 52px) * 16 / 9));width:min(100cqw,calc(100cqh * 16 / 9))}
+.yt-player:fullscreen .yt.tall iframe,.yt-player.yt-fs .yt.tall iframe{width:min(100%,calc((100vh - 52px) * 9 / 16));width:min(100cqw,calc(100cqh * 9 / 16))}
+.yt-player:fullscreen .yt-seek,.yt-player.yt-fs .yt-seek{padding:12px 40px}
+.yt-player:fullscreen .yt-seek input,.yt-player.yt-fs .yt-seek input{accent-color:#fff}
+@media (max-width:640px){.yt-player.yt-fs .yt-seek{padding:12px 16px calc(12px + env(safe-area-inset-bottom))}}
+.yt-lock .detail{overflow:hidden}
+.yt-alt{display:block;text-align:center;padding:8px 0;font-size:12px;color:var(--mute,#777);text-decoration:underline}
+.yt-alt[hidden]{display:none}
 </style>
 <script>
 /* 유튜브 재생목록: 음소거 자동재생, 이전·다음, 가로·세로 전환 */
@@ -302,12 +308,27 @@ function ytPlaying(on){
   yt.playing=on;
   document.querySelector("#d-videos .yt")?.classList.toggle("paused",!on);
 }
+function ytPseudo(on){
+  const el=document.querySelector("#d-videos .yt-player");
+  if(el) el.classList.toggle("yt-fs",on);
+  document.documentElement.classList.toggle("yt-lock",on);
+}
 function ytFull(){
   const el=document.querySelector("#d-videos .yt-player");
-  if(document.fullscreenElement||document.webkitFullscreenElement) (document.exitFullscreen||document.webkitExitFullscreen).call(document);
-  else (el.requestFullscreen||el.webkitRequestFullscreen)?.call(el);
+  if(!el) return;
+  if(document.fullscreenElement||document.webkitFullscreenElement){(document.exitFullscreen||document.webkitExitFullscreen).call(document);return}
+  if(el.classList.contains("yt-fs")){ytPseudo(false);return}
+  /* 아이폰 등 요소 전체화면을 지원하지 않는 기기는 화면 가득 채우는 방식으로 대신해요 */
+  const req=el.requestFullscreen||el.webkitRequestFullscreen;
+  if(!req){ytPseudo(true);return}
+  try{const r=req.call(el); if(r&&r.catch) r.catch(()=>ytPseudo(true))}catch(e){ytPseudo(true)}
 }
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&document.querySelector("#d-videos .yt-fs")) ytPseudo(false)});
 function ytLoad(mode){
+  const alt=document.querySelector("#d-videos .yt-alt");
+  if(alt){alt.hidden=true; alt.href=`${YT_ORIGIN}/playlist?list=${yt.lists[mode].list}`}
+  clearTimeout(yt.wd);
+  yt.wd=setTimeout(()=>{if(yt&&!yt.total&&alt&&location.protocol!=="file:") alt.hidden=false},7000);
   ytSeekUI(0,0);
   ytSound(false);
   const v=yt.lists[mode];
@@ -329,12 +350,14 @@ function ytStep(d){
 }
 function showVideos(p){
   const root=document.getElementById("d-videos");
+  document.documentElement.classList.remove("yt-lock");
   if(!p.playlists){root.innerHTML="";yt=null;return}
   yt={lists:p.playlists,mode:0,index:0,total:0};
   root.innerHTML=`<div class="yt-bar yt-tabs">${p.playlists.map(v=>`<button type="button">${v.label}</button>`).join("")}</div>
     <div class="yt-player"><div class="yt-stage"></div>
     <div class="yt-seek"${location.protocol==="file:"?" hidden":""}><span class="yt-now">0:00</span><input type="range" min="0" max="0" step="0.1" value="0" aria-label="재생 위치"><span class="yt-dur">0:00</span><button type="button" class="yt-full" aria-label="전체화면 켜기 또는 끄기" title="전체화면"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button></div></div>
-    <div class="yt-bar"${location.protocol==="file:"?" hidden":""}><button type="button" data-step="-1">← 이전</button><span class="yt-count" aria-live="polite"></span><button type="button" data-step="1">다음 →</button><button type="button" class="yt-sound">🔇 소리 켜기</button></div>`;
+    <div class="yt-bar"${location.protocol==="file:"?" hidden":""}><button type="button" data-step="-1">← 이전</button><span class="yt-count" aria-live="polite"></span><button type="button" data-step="1">다음 →</button><button type="button" class="yt-sound">🔇 소리 켜기</button></div>
+    <a class="yt-alt" target="_blank" rel="noopener" hidden>영상이 안 보이면 유튜브에서 보기 ↗</a>`;
   root.querySelectorAll(".yt-tabs button").forEach((b,k)=>b.addEventListener("click",()=>{if(k!==yt.mode) ytLoad(k)}));
   root.querySelector(".yt-sound").addEventListener("click",()=>{
     ytSend(yt.sound?"mute":"unMute");
@@ -360,6 +383,7 @@ window.addEventListener("message",e=>{
   const info=d&&d.info; if(!info) return;
   if(info.playlist&&info.playlist.length){
     yt.total=info.playlist.length;
+    const al=document.querySelector("#d-videos .yt-alt"); if(al) al.hidden=true;
     /* 가로·세로를 오가도 각자 보던 영상부터 재생 */
     if(yt.resume!==null){const k=Math.min(yt.resume,yt.total-1); yt.resume=null; if(k>0){ytSend("playVideoAt",[k]); yt.target=k} yt.index=k; ytCount(); return}
   }
@@ -375,7 +399,7 @@ window.addEventListener("message",e=>{
   if(st===1) for(const m of ["captions","cc"]) ytSend("unloadModule",[m]);
   ytCount();
 });
-window.addEventListener("hashchange",()=>{if(location.hash!=="#p-recipe-video"){document.getElementById("d-videos").innerHTML="";yt=null}});
+window.addEventListener("hashchange",()=>{if(location.hash!=="#p-recipe-video"){document.documentElement.classList.remove("yt-lock");document.getElementById("d-videos").innerHTML="";yt=null}});
 </script>
 <script>
 /* ───────── 프로젝트 데이터 ─────────
