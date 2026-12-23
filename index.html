@@ -276,6 +276,9 @@ a.btn:hover{background:#fff;color:var(--ink)}
 .yt-lock .detail{overflow:hidden}
 .yt-alt{display:block;text-align:center;padding:8px 0;font-size:12px;color:var(--mute,#777);text-decoration:underline}
 .yt-alt[hidden]{display:none}
+/* 단일 영상 컨트롤 바 */
+.yt-one .yt-seek{gap:12px}
+@media (max-width:640px){.yt-one .yt-seek{gap:6px;padding-inline:8px}}
 </style>
 <script>
 /* 유튜브 재생목록: 음소거 자동재생, 이전·다음, 가로·세로 전환 */
@@ -290,10 +293,23 @@ function ytCount(){
   const c=document.querySelector("#d-videos .yt-count");
   if(c) c.textContent=yt.total?`${yt.index+1} / ${yt.total}`:"";
 }
+const ytSvg=d=>`<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const YT_ICON={
+  play:ytSvg('<path d="M7 4l13 8-13 8z"/>'),
+  pause:ytSvg('<path d="M8 4v16M16 4v16"/>'),
+  muted:ytSvg('<path d="M4 9h4l5-4v14l-5-4H4zM17 9l5 6M22 9l-5 6"/>'),
+  sound:ytSvg('<path d="M4 9h4l5-4v14l-5-4H4zM16.5 9a4 4 0 010 6M19 6.5a8 8 0 010 11"/>')
+};
+function ytIcon(b,icon,label){
+  if(b.title===label) return; /* 같은 상태면 다시 그리지 않아요 */
+  b.innerHTML=YT_ICON[icon]; b.title=label; b.setAttribute("aria-label",label);
+}
 function ytSound(on){
   yt.sound=on;
   const b=document.querySelector("#d-videos .yt-sound");
-  if(b) b.textContent=on?"🔊 소리 끄기":"🔇 소리 켜기";
+  if(!b) return;
+  if(yt.single) ytIcon(b,on?"sound":"muted",on?"소리 끄기":"소리 켜기");
+  else b.textContent=on?"🔊 소리 끄기":"🔇 소리 켜기";
 }
 function ytTime(t){
   return `${Math.floor(t/60)}:${String(Math.floor(t%60)).padStart(2,"0")}`;
@@ -307,6 +323,8 @@ function ytSeekUI(t,dur){
 function ytPlaying(on){
   yt.playing=on;
   document.querySelector("#d-videos .yt")?.classList.toggle("paused",!on);
+  const b=document.querySelector("#d-videos .yt-play");
+  if(b) ytIcon(b,on?"pause":"play",on?"일시정지":"재생");
 }
 function ytPseudo(on){
   const el=document.querySelector("#d-videos .yt-player");
@@ -348,9 +366,50 @@ function ytStep(d){
   yt.target=null;
   if(yt.total) ytSend("playVideoAt",[(yt.index+d+yt.total)%yt.total]);
 }
+/* 단일 영상: 음소거 자동재생 + 항상 보이는 하단 컨트롤 바 */
+function showSingle(root,p){
+  yt={single:true,sound:false,playing:true,ready:false};
+  const watch=`${YT_ORIGIN}/watch?v=${p.video}`;
+  if(location.protocol==="file:"){
+    root.innerHTML=`<a class="yt yt-file" href="${watch}" target="_blank" rel="noopener">웹에 올리면 여기에서 재생돼요<br>지금은 눌러서 유튜브에서 보기 ↗</a>`;
+    return;
+  }
+  root.innerHTML=`<div class="yt-player yt-one"><div class="yt-stage"><div class="yt"><iframe title="${p.title} 영상" allow="autoplay; encrypted-media; fullscreen" referrerpolicy="strict-origin-when-cross-origin" src="${YT_ORIGIN}/embed/${p.video}?autoplay=1&mute=1&controls=0&loop=1&playlist=${p.video}&playsinline=1&rel=0&disablekb=1&fs=0&iv_load_policy=3&enablejsapi=1&hl=ko&cc_load_policy=0"></iframe></div></div>
+    <div class="yt-seek"><button type="button" class="yt-full yt-play"></button><span class="yt-now">0:00</span><input type="range" min="0" max="0" step="0.1" value="0" aria-label="재생 위치"><span class="yt-dur">0:00</span><button type="button" class="yt-full yt-sound"></button><button type="button" class="yt-full yt-screen" aria-label="전체화면 켜기 또는 끄기" title="전체화면">${ytSvg('<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/>')}</button></div></div>
+    <a class="yt-alt" href="${watch}" target="_blank" rel="noopener" hidden>영상이 안 보이면 유튜브에서 보기 ↗</a>`;
+  ytSound(false);
+  ytPlaying(true);
+  root.querySelector(".yt-play").addEventListener("click",()=>{
+    ytSend(yt.playing?"pauseVideo":"playVideo");
+    ytPlaying(!yt.playing);
+  });
+  root.querySelector(".yt-sound").addEventListener("click",()=>{
+    ytSend(yt.sound?"mute":"unMute");
+    if(!yt.sound) ytSend("setVolume",[100]);
+    ytSound(!yt.sound);
+  });
+  ytBindSeek(root);
+  root.querySelector(".yt-screen").addEventListener("click",ytFull);
+  const f=root.querySelector("iframe");
+  f.addEventListener("load",()=>f.contentWindow.postMessage(JSON.stringify({event:"listening"}),YT_ORIGIN));
+  const alt=root.querySelector(".yt-alt");
+  yt.wd=setTimeout(()=>{if(yt&&yt.single&&!yt.ready) alt.hidden=false},7000);
+}
+function ytBindSeek(root){
+  const seek=root.querySelector(".yt-seek input");
+  const move=done=>{
+    yt.seeking=!done;
+    ytSend("seekTo",[+seek.value,done]);
+    ytSeekUI(+seek.value);
+  };
+  seek.addEventListener("input",()=>move(false));
+  seek.addEventListener("change",()=>move(true));
+}
 function showVideos(p){
   const root=document.getElementById("d-videos");
   document.documentElement.classList.remove("yt-lock");
+  clearTimeout(yt?.wd);
+  if(p.video){showSingle(root,p);return}
   if(!p.playlists){root.innerHTML="";yt=null;return}
   yt={lists:p.playlists,mode:0,index:0,total:0};
   root.innerHTML=`<div class="yt-bar yt-tabs">${p.playlists.map(v=>`<button type="button">${v.label}</button>`).join("")}</div>
@@ -364,14 +423,7 @@ function showVideos(p){
     if(!yt.sound) ytSend("setVolume",[100]);
     ytSound(!yt.sound);
   });
-  const seek=root.querySelector(".yt-seek input");
-  const move=done=>{
-    yt.seeking=!done;
-    ytSend("seekTo",[+seek.value,done]);
-    ytSeekUI(+seek.value);
-  };
-  seek.addEventListener("input",()=>move(false));
-  seek.addEventListener("change",()=>move(true));
+  ytBindSeek(root);
   root.querySelector(".yt-full").addEventListener("click",ytFull);
   root.querySelectorAll("[data-step]").forEach(b=>b.addEventListener("click",()=>ytStep(+b.dataset.step)));
   ytLoad(0);
@@ -381,13 +433,17 @@ window.addEventListener("message",e=>{
   if(e.origin!==YT_ORIGIN||!yt||!f||e.source!==f.contentWindow) return;
   let d; try{d=JSON.parse(e.data)}catch(x){return}
   const info=d&&d.info; if(!info) return;
-  if(info.playlist&&info.playlist.length){
+  if(yt.single){
+    yt.ready=true;
+    const al=document.querySelector("#d-videos .yt-alt"); if(al) al.hidden=true;
+  }
+  if(!yt.single&&info.playlist&&info.playlist.length){
     yt.total=info.playlist.length;
     const al=document.querySelector("#d-videos .yt-alt"); if(al) al.hidden=true;
     /* 가로·세로를 오가도 각자 보던 영상부터 재생 */
     if(yt.resume!==null){const k=Math.min(yt.resume,yt.total-1); yt.resume=null; if(k>0){ytSend("playVideoAt",[k]); yt.target=k} yt.index=k; ytCount(); return}
   }
-  if(typeof info.playlistIndex==="number"&&info.playlistIndex>=0&&yt.resume===null){
+  if(!yt.single&&typeof info.playlistIndex==="number"&&info.playlistIndex>=0&&yt.resume===null){
     if(yt.target===info.playlistIndex) yt.target=null;
     if(yt.target===null) yt.index=ytPos[yt.mode]=info.playlistIndex;
   }
@@ -397,7 +453,7 @@ window.addEventListener("message",e=>{
   if(st!==undefined) ytPlaying(st===1||st===3);
   /* 자막(자동번역 포함) 끄기 */
   if(st===1) for(const m of ["captions","cc"]) ytSend("unloadModule",[m]);
-  ytCount();
+  if(!yt.single) ytCount();
 });
 window.addEventListener("hashchange",()=>{if(location.hash!=="#p-recipe-video"){document.documentElement.classList.remove("yt-lock");document.getElementById("d-videos").innerHTML="";yt=null}});
 </script>
@@ -422,11 +478,11 @@ const PROJECTS = [
   {slug:"detail-page", title:"더 라이트 제로 상세페이지", cat:"Web", period:"2024. 11 - 2025. 01", tool:"Adobe Illustrator, Adobe Photoshop", contribution:"80%", role:"상세페이지 디자인, 콘텐츠 구성 및 기획, 제품 카피라이팅",
    desc:"더 라이트 제로 3종의 상세페이지를 기획 및 디자인했습니다. ‘제로’라는 제품의 장점과 맛별 개성이 돋보이도록 구성했습니다.", img:"images/5.jpg", gallery:["images/5-1.jpg","images/5-2.jpg","images/5-3.jpg"]},
   /* WRAPPING */
-  {slug:"seongnam", title:"성남시 자율주행 셔틀", cat:"Wrapping", period:"2025. 12 - 2026. 02", tool:"Adobe Illustrator", contribution:"100%", role:"디자인 방향 기획, 차량 랩핑 디자인, 홍보물 디자인",
+  {slug:"seongnam", video:"3H-XVmGVjKQ", title:"성남시 자율주행 셔틀", cat:"Wrapping", period:"2025. 12 - 2026. 02", tool:"Adobe Illustrator", contribution:"100%", role:"디자인 방향 기획, 차량 랩핑 디자인, 홍보물 디자인",
    desc:"성남시의 브랜드 아이덴티티를 바탕으로 시민과 자율주행 모빌리티를 연결하고, 도시의 정체성과 셔틀의 혁신적인 이미지를 함께 담았습니다.", img:"images/6.jpg", gallery:["images/6-1.jpg","images/6-2.jpg","images/6-3.jpg","images/6-4.jpg","images/6-5.jpg"]},
-  {slug:"naepo", title:"내포신도시 자율주행 순환버스", cat:"Wrapping", period:"2025. 09 - 2025. 12", tool:"Adobe Illustrator", contribution:"100%", role:"디자인 방향 기획, 차량 랩핑 디자인, 홍보물 디자인",
-   desc:"‘2025~2026 충남 방문의 해’ 공식 캐릭터 워디와 가디를 활용해 남녀노소 누구나 자율주행 버스를 친근하게 느낄 수 있도록 했습니다.", img:"images/7.jpg", gallery:["images/7-1.jpg","images/7-2.jpg","images/7-3.jpg"]},
-  {slug:"chungju", title:"충주시 탄금공원 자율주행 셔틀", cat:"Wrapping", period:"2026. 06 - 2026. 07", tool:"Adobe Illustrator", contribution:"100%", role:"디자인 방향 기획, 차량 랩핑 디자인, 홍보물 디자인",
+  {slug:"naepo", video:"ShJbBlzEZeY", title:"내포신도시 자율주행 순환버스", cat:"Wrapping", period:"2025. 09 - 2025. 12", tool:"Adobe Illustrator", contribution:"100%", role:"디자인 방향 기획, 차량 랩핑 디자인, 홍보물 디자인",
+   desc:"‘2025-2026 충남 방문의 해’ 공식 캐릭터 워디와 가디를 활용해 남녀노소 누구나 자율주행 버스를 친근하게 느낄 수 있도록 했습니다.", img:"images/7.jpg", gallery:["images/7-1.jpg","images/7-2.jpg","images/7-3.jpg"]},
+  {slug:"chungju", video:"RHz7E-mTXXA", title:"충주시 탄금공원 자율주행 셔틀", cat:"Wrapping", period:"2026. 06 - 2026. 07", tool:"Adobe Illustrator", contribution:"100%", role:"디자인 방향 기획, 차량 랩핑 디자인, 홍보물 디자인",
    desc:"ROii의 첨단적인 외형에 중앙탑 사적공원, 사과, 충주씨를 더해 충주의 역사와 지역 정체성을 친근하게 담았습니다.", img:"images/8.jpg", gallery:["images/8-1.jpg","images/8-2.jpg","images/8-3.jpg"]},
   /* CONTENTS */
   {slug:"recipe-video", title:"음료 레시피 영상 콘텐츠", playlists:[{label:"가로형",list:"PLSiTMHeiWQ8g"},{label:"세로형",list:"PLJFd3eSaOQJE",tall:true}], cat:"Contents", period:"2024. 05 - 2024. 10", tool:"Adobe After Effects, Adobe Illustrator", contribution:"100%", role:"카피라이팅, 영상 디자인, 썸네일 디자인",
